@@ -771,7 +771,7 @@ dependencies = [
 
 [[package]]
 name = "zabrze"
-version = "0.7.3"
+version = "0.7.4"
 dependencies = [
  "ansi_term",
  "clap",
