@@ -14,7 +14,7 @@ ansi_term = "0.12.1"
 clap = { version = "4.6.10", features = ["derive"] }
 regex = "1.13.2"
 serde = { version = "1.0.230", features = ["derive"] }
-serde_yaml = "0.9.34"
+yaml_serde = "0.10.7"
 shell-escape = "0.1.5"
 thiserror = "2.0.21"
 toml = "1.2.3"
