@@ -20,7 +20,7 @@ pub enum ConfigError {
     Toml(#[from] toml::de::Error),
 
     #[error(transparent)]
-    Yaml(#[from] serde_yaml::Error),
+    Yaml(#[from] yaml_serde::Error),
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -44,7 +44,7 @@ impl Config {
         let config = if path.extension() == Some("toml".as_ref()) {
             toml::from_slice(&buffer)?
         } else {
-            serde_yaml::from_slice(&buffer)?
+            yaml_serde::from_slice(&buffer)?
         };
         Ok(config)
     }
