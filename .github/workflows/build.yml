@@ -48,8 +48,8 @@ jobs:
       fail-fast: false
       matrix:
         platform:
-          - target: x86_64-apple-darwin
-            os: macOS-latest
+          # - target: x86_64-apple-darwin
+          #   os: macOS-latest
           - target: aarch64-apple-darwin
             os: macOS-latest
           - target: x86_64-unknown-linux-gnu
@@ -130,13 +130,13 @@ jobs:
           NAME=${GITHUB_REPOSITORY#*/}
           TAG=${GITHUB_REF#refs/tags/}
 
-          mv "artifact-x86_64-apple-darwin/${NAME}.tar.gz" "./${NAME}-${TAG}-x86_64-apple-darwin.tar.gz"
+          # mv "artifact-x86_64-apple-darwin/${NAME}.tar.gz" "./${NAME}-${TAG}-x86_64-apple-darwin.tar.gz"
           mv "artifact-aarch64-apple-darwin/${NAME}.tar.gz" "./${NAME}-${TAG}-aarch64-apple-darwin.tar.gz"
           mv "artifact-x86_64-unknown-linux-gnu/${NAME}.tar.gz" "./${NAME}-${TAG}-x86_64-unknown-linux-gnu.tar.gz"
           mv "artifact-aarch64-unknown-linux-gnu/${NAME}.tar.gz" "./${NAME}-${TAG}-aarch64-unknown-linux-gnu.tar.gz"
           # mv "artifact-x86_64-pc-windows-gnu/${NAME}.zip" "./${NAME}-${TAG}-x86_64-pc-windows-gnu.zip"
 
-          echo "asset-x86_64-apple-darwin=${NAME}-${TAG}-x86_64-apple-darwin.tar.gz" >>$GITHUB_OUTPUT
+          # echo "asset-x86_64-apple-darwin=${NAME}-${TAG}-x86_64-apple-darwin.tar.gz" >>$GITHUB_OUTPUT
           echo "asset-aarch64-apple-darwin=${NAME}-${TAG}-aarch64-apple-darwin.tar.gz" >>$GITHUB_OUTPUT
           echo "asset-x86_64-unknown-linux-gnu=${NAME}-${TAG}-x86_64-unknown-linux-gnu.tar.gz" >>$GITHUB_OUTPUT
           echo "asset-aarch64-unknown-linux-gnu=${NAME}-${TAG}-aarch64-unknown-linux-gnu.tar.gz" >>$GITHUB_OUTPUT
@@ -145,7 +145,6 @@ jobs:
       - name: Checksum
         run: >
           sha256sum
-          ${{ steps.asset.outputs.asset-x86_64-apple-darwin }}
           ${{ steps.asset.outputs.asset-aarch64-apple-darwin }}
           ${{ steps.asset.outputs.asset-x86_64-unknown-linux-gnu }}
           ${{ steps.asset.outputs.asset-aarch64-unknown-linux-gnu }}
@@ -160,8 +159,8 @@ jobs:
           repo="https://github.com/${{ github.repository }}"
           tag="${GITHUB_REF#refs/tags/}"
           version="${tag#v}"
-          x86_64_darwin="${{ steps.asset.outputs.asset-x86_64-apple-darwin }}"
-          x86_64_darwin_sha256="$(sha256sum "${{ steps.asset.outputs.asset-x86_64-apple-darwin }}" | awk '{ print $1 }')"
+          #x86_64_darwin="${{ steps.asset.outputs.asset-x86_64-apple-darwin }}"
+          #x86_64_darwin_sha256="$(sha256sum "${{ steps.asset.outputs.asset-x86_64-apple-darwin }}" | awk '{ print $1 }')"
           aarch64_darwin="${{ steps.asset.outputs.asset-aarch64-apple-darwin }}"
           aarch64_darwin_sha256="$(sha256sum "${{ steps.asset.outputs.asset-aarch64-apple-darwin }}" | awk '{ print $1 }')"
           x86_64_linux="${{ steps.asset.outputs.asset-x86_64-unknown-linux-gnu }}"
@@ -188,7 +187,6 @@ jobs:
           generate_release_notes: true
           files: |
             checksum.txt
-            ${{ steps.asset.outputs.asset-x86_64-apple-darwin }}
             ${{ steps.asset.outputs.asset-aarch64-apple-darwin }}
             ${{ steps.asset.outputs.asset-x86_64-unknown-linux-gnu }}
             ${{ steps.asset.outputs.asset-aarch64-unknown-linux-gnu }}
