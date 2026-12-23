@@ -46,14 +46,18 @@ pub fn run(args: &ExpandArgs) {
 fn expand<'a>(config: &'a Config, lbuffer: &'a str) -> ExpandResult<'a> {
     let line = Line::parse(lbuffer);
 
-    let expansions = if line.trigger.is_empty() {
-        Vec::new()
-    } else {
-        find_matches(config.snippets(), line.command, line.trigger)
-            .iter()
-            .map(|m| to_expansion(&line, m))
-            .collect()
-    };
+    if line.trigger.is_empty() {
+        return ExpandResult {
+            command: line.command,
+            trigger: line.trigger,
+            expansions: Vec::new(),
+        };
+    }
+
+    let expansions = find_matches(config.snippets(), line.command, line.trigger)
+        .iter()
+        .map(|m| to_expansion(&line, m))
+        .collect();
 
     ExpandResult {
         command: line.command,
