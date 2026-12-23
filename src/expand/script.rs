@@ -15,7 +15,7 @@ pub fn render(result: &ExpandResult, lbuffer: &str, rbuffer: &str) -> String {
         script,
         r#"local command={command} trigger={trigger} abbr={trigger};"#,
         command = escape(Cow::from(result.command)),
-        trigger = escape(Cow::from(result.last_arg)),
+        trigger = escape(Cow::from(result.trigger)),
     )
     .unwrap();
 
@@ -112,7 +112,7 @@ mod tests {
     fn result(expansions: Vec<Expansion<'static>>) -> ExpandResult<'static> {
         ExpandResult {
             command: "rm",
-            last_arg: "rm",
+            trigger: "rm",
             expansions,
         }
     }
@@ -185,7 +185,7 @@ mod tests {
         let actual = render(
             &ExpandResult {
                 command: "git cm",
-                last_arg: "cm",
+                trigger: "cm",
                 expansions: vec![Expansion {
                     replacing_index: 12,
                     left_snippet: "commit -m '",

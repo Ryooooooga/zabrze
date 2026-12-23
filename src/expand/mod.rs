@@ -7,7 +7,7 @@ use crate::opt::ExpandArgs;
 #[derive(Debug, Eq, PartialEq)]
 pub struct ExpandResult<'a> {
     pub command: &'a str,
-    pub last_arg: &'a str,
+    pub trigger: &'a str,
     pub expansions: Vec<Expansion<'a>>,
 }
 
@@ -46,28 +46,28 @@ fn expand<'a>(config: &'a Config, lbuffer: &'a str) -> ExpandResult<'a> {
         lbuffer[command_index..].trim_start()
     };
 
-    let (_, last_arg) = command
+    let (_, trigger) = command
         .rsplit_once(char::is_whitespace)
         .unwrap_or(("", command));
 
-    if last_arg.is_empty() {
+    if trigger.is_empty() {
         return ExpandResult {
             command,
-            last_arg,
+            trigger,
             expansions: Vec::new(),
         };
     }
 
-    let last_arg_start_index = lbuffer.len() - last_arg.len();
+    let trigger_start_index = lbuffer.len() - trigger.len();
     let command_start_index = lbuffer.len() - command.len();
 
-    let matches = find_matches(config.snippets(), command, last_arg);
+    let matches = find_matches(config.snippets(), command, trigger);
 
     let expansions = matches
         .iter()
         .map(|m| Expansion {
             replacing_index: match m.action() {
-                Action::ReplaceLast => last_arg_start_index,
+                Action::ReplaceLast => trigger_start_index,
                 Action::ReplaceAll => command_start_index,
             },
             left_snippet: m.left_snippet(),
@@ -89,7 +89,7 @@ fn expand<'a>(config: &'a Config, lbuffer: &'a str) -> ExpandResult<'a> {
 
     ExpandResult {
         command,
-        last_arg,
+        trigger,
         expansions,
     }
 }
@@ -189,7 +189,7 @@ mod tests {
                 lbuffer: "",
                 expected: ExpandResult {
                     command: "",
-                    last_arg: "",
+                    trigger: "",
                     expansions: Vec::new(),
                 },
             },
@@ -198,7 +198,7 @@ mod tests {
                 lbuffer: "g",
                 expected: ExpandResult {
                     command: "g",
-                    last_arg: "g",
+                    trigger: "g",
                     expansions: vec![Expansion {
                         replacing_index: 0,
                         left_snippet: "git",
@@ -216,7 +216,7 @@ mod tests {
                 lbuffer: "echo hello; g",
                 expected: ExpandResult {
                     command: "g",
-                    last_arg: "g",
+                    trigger: "g",
                     expansions: vec![Expansion {
                         replacing_index: 12,
                         left_snippet: "git",
@@ -234,7 +234,7 @@ mod tests {
                 lbuffer: "echo hello null",
                 expected: ExpandResult {
                     command: "echo hello null",
-                    last_arg: "null",
+                    trigger: "null",
                     expansions: vec![Expansion {
                         replacing_index: 11,
                         left_snippet: ">/dev/null",
@@ -252,7 +252,7 @@ mod tests {
                 lbuffer: "echo hello; git c",
                 expected: ExpandResult {
                     command: "git c",
-                    last_arg: "c",
+                    trigger: "c",
                     expansions: vec![Expansion {
                         replacing_index: 16,
                         left_snippet: "commit",
@@ -270,7 +270,7 @@ mod tests {
                 lbuffer: "echo git c",
                 expected: ExpandResult {
                     command: "echo git c",
-                    last_arg: "c",
+                    trigger: "c",
                     expansions: Vec::new(),
                 },
             },
@@ -279,7 +279,7 @@ mod tests {
                 lbuffer: "echo",
                 expected: ExpandResult {
                     command: "echo",
-                    last_arg: "echo",
+                    trigger: "echo",
                     expansions: Vec::new(),
                 },
             },
@@ -288,7 +288,7 @@ mod tests {
                 lbuffer: "home",
                 expected: ExpandResult {
                     command: "home",
-                    last_arg: "home",
+                    trigger: "home",
                     expansions: vec![Expansion {
                         replacing_index: 0,
                         left_snippet: "$HOME",
@@ -306,7 +306,7 @@ mod tests {
                 lbuffer: "git cm",
                 expected: ExpandResult {
                     command: "git cm",
-                    last_arg: "cm",
+                    trigger: "cm",
                     expansions: vec![Expansion {
                         replacing_index: 4,
                         left_snippet: "commit -m '",
@@ -324,7 +324,7 @@ mod tests {
                 lbuffer: "apt install",
                 expected: ExpandResult {
                     command: "apt install",
-                    last_arg: "install",
+                    trigger: "install",
                     expansions: vec![Expansion {
                         replacing_index: 0,
                         left_snippet: "sudo apt install -y",
@@ -342,7 +342,7 @@ mod tests {
                 lbuffer: "..",
                 expected: ExpandResult {
                     command: "..",
-                    last_arg: "..",
+                    trigger: "..",
                     expansions: vec![Expansion {
                         replacing_index: 0,
                         left_snippet: "cd $trigger",
@@ -360,7 +360,7 @@ mod tests {
                 lbuffer: "pwd; ../..",
                 expected: ExpandResult {
                     command: "../..",
-                    last_arg: "../..",
+                    trigger: "../..",
                     expansions: vec![Expansion {
                         replacing_index: 5,
                         left_snippet: "cd $trigger",
@@ -378,7 +378,7 @@ mod tests {
                 lbuffer: "rm",
                 expected: ExpandResult {
                     command: "rm",
-                    last_arg: "rm",
+                    trigger: "rm",
                     expansions: vec![
                         Expansion {
                             replacing_index: 0,
@@ -408,7 +408,7 @@ mod tests {
                 lbuffer: ".2",
                 expected: ExpandResult {
                     command: ".2",
-                    last_arg: ".2",
+                    trigger: ".2",
                     expansions: vec![Expansion {
                         replacing_index: 0,
                         left_snippet: r"awk '{print \$$n}'",
@@ -451,11 +451,11 @@ fn test_find_last_command_index() {
 fn find_matches<'a>(
     snippets: impl IntoIterator<Item = &'a Snippet>,
     command: &'a str,
-    last_arg: &'a str,
+    trigger: &'a str,
 ) -> Vec<Match<'a>> {
     let mut matches = Vec::new();
     for snippet in snippets {
-        if let Some(m) = snippet.do_match(command, last_arg) {
+        if let Some(m) = snippet.do_match(command, trigger) {
             let has_condition = m.condition().is_some();
             matches.push(m);
 
