@@ -4,7 +4,7 @@ mod script;
 use crate::config::Config;
 use crate::config::snippet::{Action, Match, Snippet};
 use crate::opt::ExpandArgs;
-use parser::find_last_command_index;
+use parser::Line;
 
 #[derive(Debug, Eq, PartialEq)]
 pub struct ExpandResult<'a> {
@@ -43,55 +43,39 @@ pub fn run(args: &ExpandArgs) {
 }
 
 fn expand<'a>(config: &'a Config, lbuffer: &'a str) -> ExpandResult<'a> {
-    let command = {
-        let command_index = find_last_command_index(lbuffer);
-        lbuffer[command_index..].trim_start()
+    let line = Line::parse(lbuffer);
+
+    let expansions = if line.trigger.is_empty() {
+        Vec::new()
+    } else {
+        find_matches(config.snippets(), line.command, line.trigger)
+            .iter()
+            .map(|m| Expansion {
+                replacing_index: match m.action() {
+                    Action::ReplaceLast => line.trigger_index(),
+                    Action::ReplaceAll => line.command_index(),
+                },
+                left_snippet: m.left_snippet(),
+                right_snippet: m.right_snippet(),
+                condition: m.condition(),
+                variables: m
+                    .captures
+                    .iter()
+                    .map(|c| ExpansionVariable {
+                        name: c.name.to_string(),
+                        value: c.value,
+                    })
+                    .collect(),
+                evaluate: m.evaluate(),
+                has_placeholder: m.has_placeholder(),
+                abort_on_error: m.abort_on_error(),
+            })
+            .collect()
     };
 
-    let (_, trigger) = command
-        .rsplit_once(char::is_whitespace)
-        .unwrap_or(("", command));
-
-    if trigger.is_empty() {
-        return ExpandResult {
-            command,
-            trigger,
-            expansions: Vec::new(),
-        };
-    }
-
-    let trigger_start_index = lbuffer.len() - trigger.len();
-    let command_start_index = lbuffer.len() - command.len();
-
-    let matches = find_matches(config.snippets(), command, trigger);
-
-    let expansions = matches
-        .iter()
-        .map(|m| Expansion {
-            replacing_index: match m.action() {
-                Action::ReplaceLast => trigger_start_index,
-                Action::ReplaceAll => command_start_index,
-            },
-            left_snippet: m.left_snippet(),
-            right_snippet: m.right_snippet(),
-            condition: m.condition(),
-            variables: m
-                .captures
-                .iter()
-                .map(|c| ExpansionVariable {
-                    name: c.name.to_string(),
-                    value: c.value,
-                })
-                .collect(),
-            evaluate: m.evaluate(),
-            has_placeholder: m.has_placeholder(),
-            abort_on_error: m.abort_on_error(),
-        })
-        .collect();
-
     ExpandResult {
-        command,
-        trigger,
+        command: line.command,
+        trigger: line.trigger,
         expansions,
     }
 }
