@@ -9,7 +9,7 @@ pub fn run(args: &ListArgs) {
 }
 
 fn list<W: io::Write>(_args: &ListArgs, config: &Config, out: &mut W) -> Result<(), io::Error> {
-    for snippet in &config.snippets {
+    for snippet in config.snippets() {
         let trigger = match &snippet.trigger {
             Trigger::Text(text) => text,
             Trigger::Regex(regex) => regex,

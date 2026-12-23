@@ -120,7 +120,7 @@ fn expand<'a>(config: &'a Config, lbuffer: &'a str) -> ExpandResult<'a> {
     let last_arg_start_index = lbuffer.len() - last_arg.len();
     let command_start_index = lbuffer.len() - command.len();
 
-    let matches = find_matches(&config.snippets, command, last_arg);
+    let matches = find_matches(config.snippets(), command, last_arg);
 
     let expansions = matches
         .iter()
@@ -508,7 +508,7 @@ fn test_find_last_command_index() {
 }
 
 fn find_matches<'a>(
-    snippets: &'a [Snippet],
+    snippets: impl IntoIterator<Item = &'a Snippet>,
     command: &'a str,
     last_arg: &'a str,
 ) -> Vec<Match<'a>> {
