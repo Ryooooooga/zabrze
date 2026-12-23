@@ -20,15 +20,15 @@ pub enum Trigger {
 impl Trigger {
     fn match_pattern<'a>(
         &'a self,
-        last_arg: &'a str,
+        trigger: &'a str,
     ) -> Result<Option<Vec<Capture<'a>>>, ExpandError> {
         match self {
-            Trigger::Text(trigger) if trigger == last_arg => Ok(Some(vec![])),
+            Trigger::Text(text) if text == trigger => Ok(Some(vec![])),
             Trigger::Text(_) => Ok(None),
             Trigger::Regex(regex) => {
                 let pattern = Regex::new(regex)?;
 
-                let matches = pattern.captures(last_arg);
+                let matches = pattern.captures(trigger);
                 let matches = match matches {
                     Some(matches) => matches,
                     None => return Ok(None),
@@ -98,8 +98,8 @@ pub struct Snippet {
 }
 
 impl Snippet {
-    pub fn do_match<'a>(&'a self, command: &str, last_arg: &'a str) -> Option<Match<'a>> {
-        match self.do_match_impl(command, last_arg) {
+    pub fn do_match<'a>(&'a self, command: &str, trigger: &'a str) -> Option<Match<'a>> {
+        match self.do_match_impl(command, trigger) {
             Ok(m) => m,
             Err(error) => {
                 let name = self.name.as_ref().unwrap_or(&self.snippet);
@@ -115,13 +115,13 @@ impl Snippet {
     fn do_match_impl<'a>(
         &'a self,
         command: &str,
-        last_arg: &'a str,
+        trigger: &'a str,
     ) -> Result<Option<Match<'a>>, ExpandError> {
-        if !(self.global || command == last_arg) {
+        if !(self.global || command == trigger) {
             return Ok(None);
         }
 
-        let captures = match self.trigger.match_pattern(last_arg)? {
+        let captures = match self.trigger.match_pattern(trigger)? {
             Some(captures) => captures,
             None => return Ok(None),
         };
@@ -230,7 +230,7 @@ mod tests {
             testname: &'static str,
             snippet: Snippet,
             command: &'static str,
-            last_arg: &'static str,
+            trigger: &'static str,
             expected: Option<TestMatch>,
         }
 
@@ -250,7 +250,7 @@ mod tests {
                     abort_on_error: false,
                 },
                 command: "test",
-                last_arg: "test",
+                trigger: "test",
                 expected: Some(TestMatch {
                     left: "TEST",
                     right: "",
@@ -273,7 +273,7 @@ mod tests {
                     abort_on_error: false,
                 },
                 command: "echo test",
-                last_arg: "test",
+                trigger: "test",
                 expected: None,
             },
             Scenario {
@@ -291,7 +291,7 @@ mod tests {
                     abort_on_error: false,
                 },
                 command: "echo test",
-                last_arg: "test",
+                trigger: "test",
                 expected: Some(TestMatch {
                     left: "TEST",
                     right: "",
@@ -314,7 +314,7 @@ mod tests {
                     abort_on_error: false,
                 },
                 command: "echo test",
-                last_arg: "test",
+                trigger: "test",
                 expected: Some(TestMatch {
                     left: "TEST",
                     right: "",
@@ -337,7 +337,7 @@ mod tests {
                     abort_on_error: false,
                 },
                 command: "echo test",
-                last_arg: "test",
+                trigger: "test",
                 expected: None,
             },
             Scenario {
@@ -355,7 +355,7 @@ mod tests {
                     abort_on_error: false,
                 },
                 command: "echo test",
-                last_arg: "test",
+                trigger: "test",
                 expected: None,
             },
             Scenario {
@@ -373,7 +373,7 @@ mod tests {
                     abort_on_error: false,
                 },
                 command: "test",
-                last_arg: "test",
+                trigger: "test",
                 expected: Some(TestMatch {
                     left: "TE",
                     right: "ST",
@@ -396,7 +396,7 @@ mod tests {
                     abort_on_error: false,
                 },
                 command: "test",
-                last_arg: "test",
+                trigger: "test",
                 expected: Some(TestMatch {
                     left: "TE{}ST",
                     right: "",
@@ -419,7 +419,7 @@ mod tests {
                     abort_on_error: false,
                 },
                 command: "test",
-                last_arg: "test",
+                trigger: "test",
                 expected: Some(TestMatch {
                     left: "TE",
                     right: "ST",
@@ -442,7 +442,7 @@ mod tests {
                     abort_on_error: false,
                 },
                 command: "test.py",
-                last_arg: "test.py",
+                trigger: "test.py",
                 expected: Some(TestMatch {
                     left: "python3",
                     right: "",
@@ -465,7 +465,7 @@ mod tests {
                     abort_on_error: false,
                 },
                 command: ".3",
-                last_arg: ".3",
+                trigger: ".3",
                 expected: Some(TestMatch {
                     left: r".\$$n",
                     right: "",
@@ -491,7 +491,7 @@ mod tests {
                     abort_on_error: false,
                 },
                 command: ".42",
-                last_arg: ".42",
+                trigger: ".42",
                 expected: Some(TestMatch {
                     left: r".\$$n",
                     right: "",
@@ -505,7 +505,7 @@ mod tests {
         ];
 
         for s in scenarios {
-            let actual = s.snippet.do_match(s.command, s.last_arg);
+            let actual = s.snippet.do_match(s.command, s.trigger);
 
             match (actual, &s.expected) {
                 (Some(actual), Some(expected)) => {
