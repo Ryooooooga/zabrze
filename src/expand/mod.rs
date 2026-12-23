@@ -1,8 +1,8 @@
+mod script;
+
 use crate::config::Config;
 use crate::config::snippet::{Action, Match, Snippet};
 use crate::opt::ExpandArgs;
-use shell_escape::escape;
-use std::borrow::Cow;
 
 #[derive(Debug, Eq, PartialEq)]
 pub struct ExpandResult<'a> {
@@ -32,71 +32,12 @@ pub struct Expansion<'a> {
 pub fn run(args: &ExpandArgs) {
     let config = Config::load_or_exit();
 
-    let lbuffer = &args.lbuffer;
-    let rbuffer = &args.rbuffer;
-
-    let result = expand(&config, lbuffer);
+    let result = expand(&config, &args.lbuffer);
     if result.expansions.is_empty() {
         return;
     }
 
-    let command = escape(Cow::from(result.command));
-    let trigger = escape(Cow::from(result.last_arg));
-
-    print!(r#"local command={command} trigger={trigger} abbr={trigger};"#); // `abbr` is deprecated, remain for backward compatibility
-
-    let mut has_if = false;
-    for expansion in &result.expansions {
-        let prefix = escape(Cow::from(&lbuffer[..expansion.replacing_index]));
-        let left_snippet = escape(Cow::from(expansion.left_snippet));
-        let right_snippet = escape(Cow::from(expansion.right_snippet));
-        let condition = expansion.condition.map(|c| escape(Cow::from(c)));
-
-        let rbuffer = escape(Cow::from(rbuffer));
-        let eval_flag = if expansion.evaluate { "(e)" } else { "" };
-        let has_placeholder = if expansion.has_placeholder { "1" } else { "" };
-
-        if let Some(condition) = &condition {
-            if !has_if {
-                print!(r#"if eval {condition};then "#);
-            } else {
-                print!(r#"elif eval {condition};then "#);
-            }
-            has_if = true;
-        } else if has_if {
-            print!(r"else ");
-        }
-
-        for var in expansion.variables.iter() {
-            let name = escape(Cow::from(&var.name));
-            let value = escape(Cow::from(var.value));
-            print!(r#"local {name}={value};"#);
-        }
-
-        print!(r"local left_snippet={left_snippet} right_snippet={right_snippet};");
-        if expansion.abort_on_error {
-            print!(r#"if left_snippet="${{{eval_flag}left_snippet}}" && "#);
-            print!(r#"right_snippet="${{{eval_flag}right_snippet}}";then "#);
-            print!(r#"LBUFFER={prefix}"${{left_snippet}}";"#);
-            print!(r#"RBUFFER="${{right_snippet}}"{rbuffer};"#);
-            print!(r"__zabrze_has_placeholder={has_placeholder};");
-            print!(r#"fi"#);
-        } else {
-            print!(r#"LBUFFER={prefix}"${{{eval_flag}left_snippet}}";"#);
-            print!(r#"RBUFFER="${{{eval_flag}right_snippet}}"{rbuffer};"#);
-            print!(r"__zabrze_has_placeholder={has_placeholder};");
-        }
-
-        if condition.is_none() {
-            break;
-        }
-    }
-
-    if has_if {
-        print!(r"fi");
-    }
-
-    println!();
+    println!("{}", script::render(&result, &args.lbuffer, &args.rbuffer));
 }
 
 fn expand<'a>(config: &'a Config, lbuffer: &'a str) -> ExpandResult<'a> {
