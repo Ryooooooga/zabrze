@@ -1,0 +1,22 @@
+[global]
+prefixes = ['^sudo\s', '^env(\s+\w+=\S*)*\s']
+
+[local]
+prefixes = ['^nohup\s', '^sudo\s+-E\s']
+
+[[snippets]]
+trigger = "g"
+snippet = "git"
+
+[[snippets]]
+trigger = "c"
+snippet = "commit"
+global = true
+context = '^git\s'
+
+[[snippets]]
+trigger = "install"
+snippet = "apt install -y"
+action = "replace-all"
+global = true
+context = '^apt\s'

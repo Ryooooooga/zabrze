@@ -188,6 +188,28 @@ The configuration file (TOML) defines a list of abbreviations. Each abbreviation
 - `cursor` (string or `null`): A string that specifies the cursor position after expansion. Defaults to `{}`.
 - `abort-on-error` (boolean): **Experimental:** When `evaluate` is `true`, this option controls the behavior when a command inside the snippet fails. If `true`, the snippet expansion will be aborted if the command substitution fails. Defaults to `false`.
 
+### Command prefixes
+
+Prefixes such as `sudo` can be ignored when matching abbreviations by listing regular expressions in `prefixes`.
+Before `trigger` and `context` are checked, the command is stripped up to the end of a matching prefix, repeatedly until no prefix matches. Local prefixes are tried before global ones. Patterns are used as-is: anchor them with `^` to match only at the beginning of the command, and include the trailing whitespace (e.g. `^sudo\s`), otherwise `^sudo` also matches the beginning of `sudoedit`.
+
+- `global.prefixes` (array of strings): Prefixes applied to abbreviations in all configuration files.
+- `local.prefixes` (array of strings): Prefixes applied only to abbreviations in the same configuration file.
+
+```toml
+[global]
+prefixes = ['^sudo\s', '^env(\s+\w+=\S*)*\s']
+
+[local]
+prefixes = ['^nohup\s']
+
+[[snippets]]
+trigger = "g"
+snippet = "git"
+```
+
+With the above, `sudo g` expands to `sudo git` and `sudo env A=1 g` expands to `sudo env A=1 git`.
+
 ## Alternatives
 
 - [zsh-abbrev-alias](https://github.com/momo-lab/zsh-abbrev-alias)
