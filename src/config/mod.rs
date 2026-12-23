@@ -24,14 +24,14 @@ pub enum ConfigError {
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
-pub struct Config {
+pub struct ConfigFile {
     #[serde(rename = "snippets", alias = "abbrevs")]
     pub snippets: Vec<Snippet>,
 }
 
-impl Config {
+impl ConfigFile {
     #[cfg(test)]
-    pub fn load_from_str(s: &str) -> Result<Self, ConfigError> {
+    fn load_from_str(s: &str) -> Result<Self, ConfigError> {
         let config = toml::from_str(s)?;
         Ok(config)
     }
@@ -48,16 +48,34 @@ impl Config {
         };
         Ok(config)
     }
+}
+
+#[derive(Debug, Default)]
+pub struct Config {
+    pub files: Vec<ConfigFile>,
+}
+
+impl Config {
+    #[cfg(test)]
+    pub fn load_from_str(s: &str) -> Result<Self, ConfigError> {
+        Ok(Self {
+            files: vec![ConfigFile::load_from_str(s)?],
+        })
+    }
+
+    pub fn snippets(&self) -> impl Iterator<Item = &Snippet> {
+        self.files.iter().flat_map(|f| f.snippets.iter())
+    }
 
     pub fn load_or_exit() -> Self {
         let config_dir = get_default_config_dir().expect("could not determine config directory");
         let config_paths = Self::config_file_paths(Path::new(&config_dir))
             .expect("failed to read config directory");
-        let mut config: Config = Default::default();
+        let mut files: Vec<ConfigFile> = Vec::new();
 
         for path in &config_paths {
-            match Self::load_from_file(path) {
-                Ok(c) => config.merge(c),
+            match ConfigFile::load_from_file(path) {
+                Ok(c) => files.push(c),
                 Err(err) => {
                     let error_message =
                         format!("failed to load config '{}': {}", path.display(), err);
@@ -68,11 +86,7 @@ impl Config {
             };
         }
 
-        config
-    }
-
-    fn merge(&mut self, mut other: Self) {
-        self.snippets.append(&mut other.snippets);
+        Self { files }
     }
 
     pub fn config_file_paths(config_dir: &Path) -> io::Result<Vec<PathBuf>> {
