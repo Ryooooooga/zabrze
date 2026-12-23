@@ -1,8 +1,10 @@
+mod parser;
 mod script;
 
 use crate::config::Config;
 use crate::config::snippet::{Action, Match, Snippet};
 use crate::opt::ExpandArgs;
+use parser::find_last_command_index;
 
 #[derive(Debug, Eq, PartialEq)]
 pub struct ExpandResult<'a> {
@@ -432,20 +434,6 @@ mod tests {
             assert_eq!(actual, s.expected, "{}", s.testname);
         }
     }
-}
-
-fn find_last_command_index(line: &str) -> usize {
-    line.rfind([';', '&', '|', '(', '`', '\n'])
-        .map(|i| i + 1)
-        .unwrap_or(0)
-}
-
-#[test]
-fn test_find_last_command_index() {
-    assert_eq!(find_last_command_index("git commit"), 0);
-    assert_eq!(find_last_command_index("echo hello; git commit"), 11);
-    assert_eq!(find_last_command_index("echo hello && git commit"), 13);
-    assert_eq!(find_last_command_index("seq 10 | tail -3 | cat"), 18);
 }
 
 fn find_matches<'a>(
