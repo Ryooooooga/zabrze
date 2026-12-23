@@ -1,6 +1,9 @@
+use regex::Regex;
+
 /// The part of lbuffer that is relevant to the expansion.
 ///
 /// `command` and `trigger` are suffixes of `lbuffer`.
+#[derive(Debug, Clone, Copy)]
 pub struct Line<'a> {
     lbuffer: &'a str,
     /// The last command in lbuffer, e.g. `git c` in `echo a; git c`.
@@ -21,6 +24,29 @@ impl<'a> Line<'a> {
             lbuffer,
             command,
             trigger,
+        }
+    }
+
+    /// Returns the line with command prefixes (e.g. `sudo `) removed from `command`.
+    ///
+    /// The first of `prefixes` that matches `command` (and ends before `trigger`)
+    /// is removed along with everything before the match, repeatedly until none
+    /// of them matches. Anchor a pattern with `^` to match only at the beginning.
+    pub fn strip_prefixes(&self, prefixes: &[&Regex]) -> Self {
+        let mut command = self.command;
+
+        loop {
+            let max_len = command.len() - self.trigger.len();
+
+            let Some(m) = prefixes
+                .iter()
+                .filter_map(|prefix| prefix.find(&command[..max_len]))
+                .find(|m| !m.is_empty())
+            else {
+                return Self { command, ..*self };
+            };
+
+            command = command[m.end()..].trim_start();
         }
     }
 
@@ -135,5 +161,39 @@ mod tests {
         let line = Line::parse("echo a; git c ");
         assert_eq!(line.command_index(), 8);
         assert_eq!(line.trigger_index(), 14);
+    }
+
+    #[test]
+    fn test_line_strip_prefixes() {
+        let prefixes =
+            [r"^sudo\s", r"^env(\s+\w+=\S*)*\s", r"^nohup", "foo"].map(|p| Regex::new(p).unwrap());
+        let prefixes = prefixes.iter().collect::<Vec<_>>();
+
+        let strip = |lbuffer| {
+            let line = Line::parse(lbuffer).strip_prefixes(&prefixes);
+            (line.command, line.trigger, line.command_index())
+        };
+
+        assert_eq!(strip("g"), ("g", "g", 0));
+        assert_eq!(strip("sudo g"), ("g", "g", 5));
+        assert_eq!(strip("sudo  git c"), ("git c", "c", 6));
+        assert_eq!(strip("echo; sudo g"), ("g", "g", 11));
+        assert_eq!(strip("env A=1 B=2 g"), ("g", "g", 12));
+        // repeatedly
+        assert_eq!(strip("sudo env A=1 B=2 nohup g"), ("g", "g", 23));
+        assert_eq!(strip("nohup sudo g"), ("g", "g", 11));
+        // anchored patterns match only at the beginning
+        assert_eq!(strip("echo sudo g"), ("echo sudo g", "g", 0));
+        // unanchored patterns match anywhere
+        assert_eq!(strip("foo g"), ("g", "g", 4));
+        assert_eq!(strip("echo foo g"), ("g", "g", 9));
+        assert_eq!(strip("echo foobar g"), ("bar g", "g", 8));
+        // as the regex matches
+        assert_eq!(strip("sudoedit g"), ("sudoedit g", "g", 0));
+        assert_eq!(strip("nohupx g"), ("x g", "g", 5));
+        // never strips the trigger
+        assert_eq!(strip("nohup"), ("nohup", "nohup", 0));
+        assert_eq!(strip("sudo nohup"), ("nohup", "nohup", 5));
+        assert_eq!(strip("sudo "), ("", "", 5));
     }
 }
