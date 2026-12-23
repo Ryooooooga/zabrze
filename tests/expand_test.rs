@@ -978,3 +978,46 @@ fn test_symlink_to_symlink() {
         },
     );
 }
+
+#[test]
+fn test_prefixes() {
+    let config_dirname = "prefixes";
+    let matched = |lbuffer| TestResult::Matched {
+        lbuffer,
+        rbuffer: "",
+        placeholder: "",
+    };
+    run_test(config_dirname, ("sudo g", ""), matched("sudo git"));
+    run_test(config_dirname, ("nohup g", ""), matched("nohup git"));
+    run_test(
+        config_dirname,
+        ("sudo git c", ""),
+        matched("sudo git commit"),
+    );
+    run_test(
+        config_dirname,
+        ("env A=1 apt install", ""),
+        matched("env A=1 apt install -y"),
+    );
+    // prefixes are stripped repeatedly
+    run_test(
+        config_dirname,
+        ("sudo env A=1 apt install", ""),
+        matched("sudo env A=1 apt install -y"),
+    );
+    run_test(
+        config_dirname,
+        ("echo; sudo g", ""),
+        matched("echo; sudo git"),
+    );
+    // global prefixes apply to snippets in other files
+    run_test(config_dirname, ("sudo v", ""), matched("sudo vim"));
+    // local prefixes apply only to snippets in the same file
+    run_test(config_dirname, ("nohup v", ""), TestResult::Unmatched);
+    // local prefixes take precedence over global ones
+    run_test(config_dirname, ("sudo -E g", ""), matched("sudo -E git"));
+    run_test(config_dirname, ("sudo -E v", ""), TestResult::Unmatched);
+    run_test(config_dirname, ("sudoedit g", ""), TestResult::Unmatched);
+    run_test(config_dirname, ("echo sudo g", ""), TestResult::Unmatched);
+    run_test(config_dirname, ("sudo", ""), TestResult::Unmatched);
+}
