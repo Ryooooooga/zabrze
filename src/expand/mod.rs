@@ -4,7 +4,9 @@ mod script;
 use crate::config::Config;
 use crate::config::snippet::{Action, Match};
 use crate::opt::ExpandArgs;
+use ansi_term::Color;
 use parser::Line;
+use regex::Regex;
 
 #[derive(Debug, Eq, PartialEq)]
 pub struct ExpandResult<'a> {
@@ -54,14 +56,26 @@ fn expand<'a>(config: &'a Config, lbuffer: &'a str) -> ExpandResult<'a> {
         };
     }
 
-    let mut expansions = Vec::new();
-    for snippet in config.snippets() {
-        if let Some(m) = snippet.do_match(line.command, line.trigger) {
-            let has_condition = m.condition().is_some();
-            expansions.push(to_expansion(&line, &m));
+    let global_prefixes = compile_prefixes(config.global_prefixes());
 
-            if !has_condition {
-                break;
+    let mut expansions = Vec::new();
+    'files: for file in &config.files {
+        let local_prefixes = compile_prefixes(&file.local.prefixes);
+        // local prefixes take precedence over global ones
+        let prefixes = local_prefixes
+            .iter()
+            .chain(&global_prefixes)
+            .collect::<Vec<_>>();
+
+        let line = line.strip_prefixes(&prefixes);
+        for snippet in &file.snippets {
+            if let Some(m) = snippet.do_match(line.command, line.trigger) {
+                let has_condition = m.condition().is_some();
+                expansions.push(to_expansion(&line, &m));
+
+                if !has_condition {
+                    break 'files;
+                }
             }
         }
     }
@@ -94,6 +108,20 @@ fn to_expansion<'a>(line: &Line<'a>, m: &Match<'a>) -> Expansion<'a> {
         has_placeholder: m.has_placeholder(),
         abort_on_error: m.abort_on_error(),
     }
+}
+
+fn compile_prefixes<'a>(prefixes: impl IntoIterator<Item = &'a String>) -> Vec<Regex> {
+    prefixes
+        .into_iter()
+        .filter_map(|prefix| match Regex::new(prefix) {
+            Ok(regex) => Some(regex),
+            Err(error) => {
+                let error_message = format!("prefix '{prefix}': invalid regex: {error}");
+                eprintln!("{}", Color::Red.normal().paint(error_message));
+                None
+            }
+        })
+        .collect()
 }
 
 #[cfg(test)]
