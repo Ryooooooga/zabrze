@@ -2,7 +2,7 @@ mod parser;
 mod script;
 
 use crate::config::Config;
-use crate::config::snippet::{Action, Match, Snippet};
+use crate::config::snippet::{Action, Match};
 use crate::opt::ExpandArgs;
 use parser::Line;
 
@@ -54,10 +54,17 @@ fn expand<'a>(config: &'a Config, lbuffer: &'a str) -> ExpandResult<'a> {
         };
     }
 
-    let expansions = find_matches(config.snippets(), line.command, line.trigger)
-        .iter()
-        .map(|m| to_expansion(&line, m))
-        .collect();
+    let mut expansions = Vec::new();
+    for snippet in config.snippets() {
+        if let Some(m) = snippet.do_match(line.command, line.trigger) {
+            let has_condition = m.condition().is_some();
+            expansions.push(to_expansion(&line, &m));
+
+            if !has_condition {
+                break;
+            }
+        }
+    }
 
     ExpandResult {
         command: line.command,
@@ -87,27 +94,6 @@ fn to_expansion<'a>(line: &Line<'a>, m: &Match<'a>) -> Expansion<'a> {
         has_placeholder: m.has_placeholder(),
         abort_on_error: m.abort_on_error(),
     }
-}
-
-/// Collects matching snippets in order, up to and including the first one
-/// without an `if` condition (which always applies, so later ones never do).
-fn find_matches<'a>(
-    snippets: impl IntoIterator<Item = &'a Snippet>,
-    command: &'a str,
-    trigger: &'a str,
-) -> Vec<Match<'a>> {
-    let mut matches = Vec::new();
-    for snippet in snippets {
-        if let Some(m) = snippet.do_match(command, trigger) {
-            let has_condition = m.condition().is_some();
-            matches.push(m);
-
-            if !has_condition {
-                break;
-            }
-        }
-    }
-    matches
 }
 
 #[cfg(test)]
@@ -447,52 +433,5 @@ mod tests {
 
             assert_eq!(actual, s.expected, "{}", s.testname);
         }
-    }
-
-    #[test]
-    fn test_find_matches() {
-        let config = Config::load_from_str(
-            r#"
-            [[snippets]]
-            name = "unmatched"
-            trigger = "x"
-            snippet = "unmatched"
-
-            [[snippets]]
-            name = "conditional 1"
-            trigger = "rm"
-            snippet = "trash"
-            if = "a"
-
-            [[snippets]]
-            name = "conditional 2"
-            trigger = "rm"
-            snippet = "gomi"
-            if = "b"
-
-            [[snippets]]
-            name = "fallback"
-            trigger = "rm"
-            snippet = "rm -i"
-
-            [[snippets]]
-            name = "after fallback"
-            trigger = "rm"
-            snippet = "never"
-            "#,
-        )
-        .unwrap();
-
-        let snippets = |command| {
-            let line = Line::parse(command);
-            find_matches(config.snippets(), line.command, line.trigger)
-                .iter()
-                .map(|m| m.left_snippet())
-                .collect::<Vec<_>>()
-        };
-
-        assert_eq!(snippets("rm"), vec!["trash", "gomi", "rm -i"]);
-        assert_eq!(snippets("x"), vec!["unmatched"]);
-        assert_eq!(snippets("echo rm"), Vec::<&str>::new());
     }
 }
