@@ -483,15 +483,16 @@ mod tests {
         )
         .unwrap();
 
-        let snippets = |command, trigger| {
-            find_matches(config.snippets(), command, trigger)
+        let snippets = |command| {
+            let line = Line::parse(command);
+            find_matches(config.snippets(), line.command, line.trigger)
                 .iter()
                 .map(|m| m.left_snippet())
                 .collect::<Vec<_>>()
         };
 
-        assert_eq!(snippets("rm", "rm"), vec!["trash", "gomi", "rm -i"]);
-        assert_eq!(snippets("x", "x"), vec!["unmatched"]);
-        assert_eq!(snippets("echo rm", "rm"), Vec::<&str>::new());
+        assert_eq!(snippets("rm"), vec!["trash", "gomi", "rm -i"]);
+        assert_eq!(snippets("x"), vec!["unmatched"]);
+        assert_eq!(snippets("echo rm"), Vec::<&str>::new());
     }
 }
