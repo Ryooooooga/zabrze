@@ -21,6 +21,7 @@ pub struct ExpansionVariable<'a> {
 
 #[derive(Debug, Eq, PartialEq)]
 pub struct Expansion<'a> {
+    /// Byte index in lbuffer from which the text is replaced by the snippet.
     pub replacing_index: usize,
     pub left_snippet: &'a str,
     pub right_snippet: &'a str,
@@ -50,26 +51,7 @@ fn expand<'a>(config: &'a Config, lbuffer: &'a str) -> ExpandResult<'a> {
     } else {
         find_matches(config.snippets(), line.command, line.trigger)
             .iter()
-            .map(|m| Expansion {
-                replacing_index: match m.action() {
-                    Action::ReplaceLast => line.trigger_index(),
-                    Action::ReplaceAll => line.command_index(),
-                },
-                left_snippet: m.left_snippet(),
-                right_snippet: m.right_snippet(),
-                condition: m.condition(),
-                variables: m
-                    .captures
-                    .iter()
-                    .map(|c| ExpansionVariable {
-                        name: c.name.to_string(),
-                        value: c.value,
-                    })
-                    .collect(),
-                evaluate: m.evaluate(),
-                has_placeholder: m.has_placeholder(),
-                abort_on_error: m.abort_on_error(),
-            })
+            .map(|m| to_expansion(&line, m))
             .collect()
     };
 
@@ -78,6 +60,50 @@ fn expand<'a>(config: &'a Config, lbuffer: &'a str) -> ExpandResult<'a> {
         trigger: line.trigger,
         expansions,
     }
+}
+
+fn to_expansion<'a>(line: &Line<'a>, m: &Match<'a>) -> Expansion<'a> {
+    Expansion {
+        replacing_index: match m.action() {
+            Action::ReplaceLast => line.trigger_index(),
+            Action::ReplaceAll => line.command_index(),
+        },
+        left_snippet: m.left_snippet(),
+        right_snippet: m.right_snippet(),
+        condition: m.condition(),
+        variables: m
+            .captures
+            .iter()
+            .map(|c| ExpansionVariable {
+                name: c.name.to_string(),
+                value: c.value,
+            })
+            .collect(),
+        evaluate: m.evaluate(),
+        has_placeholder: m.has_placeholder(),
+        abort_on_error: m.abort_on_error(),
+    }
+}
+
+/// Collects matching snippets in order, up to and including the first one
+/// without an `if` condition (which always applies, so later ones never do).
+fn find_matches<'a>(
+    snippets: impl IntoIterator<Item = &'a Snippet>,
+    command: &'a str,
+    trigger: &'a str,
+) -> Vec<Match<'a>> {
+    let mut matches = Vec::new();
+    for snippet in snippets {
+        if let Some(m) = snippet.do_match(command, trigger) {
+            let has_condition = m.condition().is_some();
+            matches.push(m);
+
+            if !has_condition {
+                break;
+            }
+        }
+    }
+    matches
 }
 
 #[cfg(test)]
@@ -418,24 +444,50 @@ mod tests {
             assert_eq!(actual, s.expected, "{}", s.testname);
         }
     }
-}
 
-fn find_matches<'a>(
-    snippets: impl IntoIterator<Item = &'a Snippet>,
-    command: &'a str,
-    trigger: &'a str,
-) -> Vec<Match<'a>> {
-    let mut matches = Vec::new();
-    for snippet in snippets {
-        if let Some(m) = snippet.do_match(command, trigger) {
-            let has_condition = m.condition().is_some();
-            matches.push(m);
+    #[test]
+    fn test_find_matches() {
+        let config = Config::load_from_str(
+            r#"
+            [[snippets]]
+            name = "unmatched"
+            trigger = "x"
+            snippet = "unmatched"
 
-            if !has_condition {
-                // Early break if m does not have condition.
-                break;
-            }
-        }
+            [[snippets]]
+            name = "conditional 1"
+            trigger = "rm"
+            snippet = "trash"
+            if = "a"
+
+            [[snippets]]
+            name = "conditional 2"
+            trigger = "rm"
+            snippet = "gomi"
+            if = "b"
+
+            [[snippets]]
+            name = "fallback"
+            trigger = "rm"
+            snippet = "rm -i"
+
+            [[snippets]]
+            name = "after fallback"
+            trigger = "rm"
+            snippet = "never"
+            "#,
+        )
+        .unwrap();
+
+        let snippets = |command, trigger| {
+            find_matches(config.snippets(), command, trigger)
+                .iter()
+                .map(|m| m.left_snippet())
+                .collect::<Vec<_>>()
+        };
+
+        assert_eq!(snippets("rm", "rm"), vec!["trash", "gomi", "rm -i"]);
+        assert_eq!(snippets("x", "x"), vec!["unmatched"]);
+        assert_eq!(snippets("echo rm", "rm"), Vec::<&str>::new());
     }
-    matches
 }
