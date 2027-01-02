@@ -254,6 +254,19 @@ fn test_context() {
             placeholder: "",
         },
     );
+    // a snippet with a context is global even without `global = true`
+    run_test(
+        config_dirname,
+        ("git s", ""),
+        TestResult::Matched {
+            lbuffer: "git status",
+            rbuffer: "",
+            placeholder: "",
+        },
+    );
+    run_test(config_dirname, ("echo git s", ""), TestResult::Unmatched);
+    // unless `global = false` is given explicitly
+    run_test(config_dirname, ("git st", ""), TestResult::Unmatched);
     run_test(config_dirname, ("git -f", ""), TestResult::Unmatched);
     run_test(config_dirname, ("git add -f", ""), TestResult::Unmatched);
     run_test(

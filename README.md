@@ -181,8 +181,8 @@ The configuration file (TOML) defines a list of abbreviations. Each abbreviation
 - `trigger` (string, required, mutually exclusive with `trigger-pattern`): The abbreviation to expand.
 - `trigger-pattern` (string, required, mutually exclusive with `trigger`): A regular expression to match the abbreviation.
 - `snippet` (string, required): The text to replace the abbreviation with.
-- `global` (boolean): A boolean value indicating whether the abbreviation should be expanded globally. Defaults to `false`.
-- `context` (string): A regular expression that must match the beginning of the line for the abbreviation to be expanded.
+- `global` (boolean): A boolean value indicating whether the abbreviation should be expanded globally. Defaults to `true` if `context` is set, otherwise `false`.
+- `context` (string): A regular expression that must match the beginning of the line for the abbreviation to be expanded. An abbreviation with a `context` is expanded globally unless `global = false` is given.
 - `evaluate` (boolean): A boolean value indicating whether the snippet should be evaluated as a shell command. Defaults to `false`.
 - `if` (string): A conditional expression that must evaluate to true for the abbreviation to be expanded.
 - `cursor` (string or `null`): A string that specifies the cursor position after expansion. Defaults to `{}`.

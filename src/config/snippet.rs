@@ -87,8 +87,8 @@ pub struct Snippet {
     #[serde(rename = "if")]
     pub condition: Option<String>,
 
-    #[serde(default = "default_as_false")]
-    pub global: bool,
+    /// Defaults to `true` if `context` is set, otherwise `false`.
+    global: Option<bool>,
 
     #[serde(default = "default_as_false")]
     pub evaluate: bool,
@@ -117,7 +117,7 @@ impl Snippet {
         command: &str,
         trigger: &'a str,
     ) -> Result<Option<Match<'a>>, ExpandError> {
-        if !(self.global || command == trigger) {
+        if !(self.is_global() || command == trigger) {
             return Ok(None);
         }
 
@@ -143,6 +143,12 @@ impl Snippet {
             matched_snippet,
             captures,
         }))
+    }
+
+    /// A snippet with a context is global unless `global = false` is given: as the
+    /// first word, a context such as `^git\s` can never match.
+    fn is_global(&self) -> bool {
+        self.global.unwrap_or(self.context.is_some())
     }
 
     fn match_context(&self, command: &str) -> Result<bool, ExpandError> {
@@ -245,7 +251,7 @@ mod tests {
                     action: Action::ReplaceLast,
                     context: None,
                     condition: None,
-                    global: false,
+                    global: None,
                     evaluate: false,
                     abort_on_error: false,
                 },
@@ -268,7 +274,7 @@ mod tests {
                     action: Action::ReplaceLast,
                     context: None,
                     condition: None,
-                    global: false,
+                    global: None,
                     evaluate: false,
                     abort_on_error: false,
                 },
@@ -286,7 +292,7 @@ mod tests {
                     action: Action::ReplaceLast,
                     context: None,
                     condition: None,
-                    global: true,
+                    global: Some(true),
                     evaluate: false,
                     abort_on_error: false,
                 },
@@ -309,7 +315,7 @@ mod tests {
                     action: Action::ReplaceLast,
                     context: Some("^echo ".to_string()),
                     condition: None,
-                    global: true,
+                    global: Some(true),
                     evaluate: false,
                     abort_on_error: false,
                 },
@@ -323,6 +329,47 @@ mod tests {
                 }),
             },
             Scenario {
+                testname: "should match global by default if context is set",
+                snippet: Snippet {
+                    name: None,
+                    trigger: Trigger::Text("test".to_string()),
+                    snippet: "TEST".to_string(),
+                    cursor: Some("{}".to_string()),
+                    action: Action::ReplaceLast,
+                    context: Some("^echo ".to_string()),
+                    condition: None,
+                    global: None,
+                    evaluate: false,
+                    abort_on_error: false,
+                },
+                command: "echo test",
+                trigger: "test",
+                expected: Some(TestMatch {
+                    left: "TEST",
+                    right: "",
+                    captures: &[],
+                    has_placeholder: false,
+                }),
+            },
+            Scenario {
+                testname: "should not match explicit non-global with context",
+                snippet: Snippet {
+                    name: None,
+                    trigger: Trigger::Text("test".to_string()),
+                    snippet: "TEST".to_string(),
+                    cursor: Some("{}".to_string()),
+                    action: Action::ReplaceLast,
+                    context: Some("^echo ".to_string()),
+                    condition: None,
+                    global: Some(false),
+                    evaluate: false,
+                    abort_on_error: false,
+                },
+                command: "echo test",
+                trigger: "test",
+                expected: None,
+            },
+            Scenario {
                 testname: "should not match global with context",
                 snippet: Snippet {
                     name: None,
@@ -332,7 +379,7 @@ mod tests {
                     action: Action::ReplaceLast,
                     context: Some("^printf ".to_string()),
                     condition: None,
-                    global: true,
+                    global: Some(true),
                     evaluate: false,
                     abort_on_error: false,
                 },
@@ -350,7 +397,7 @@ mod tests {
                     action: Action::ReplaceLast,
                     context: Some("(echo".to_string()),
                     condition: None,
-                    global: true,
+                    global: Some(true),
                     evaluate: false,
                     abort_on_error: false,
                 },
@@ -368,7 +415,7 @@ mod tests {
                     action: Action::ReplaceLast,
                     context: None,
                     condition: None,
-                    global: false,
+                    global: None,
                     evaluate: false,
                     abort_on_error: false,
                 },
@@ -391,7 +438,7 @@ mod tests {
                     action: Action::ReplaceLast,
                     context: None,
                     condition: None,
-                    global: false,
+                    global: None,
                     evaluate: false,
                     abort_on_error: false,
                 },
@@ -414,7 +461,7 @@ mod tests {
                     action: Action::ReplaceLast,
                     context: None,
                     condition: None,
-                    global: false,
+                    global: None,
                     evaluate: false,
                     abort_on_error: false,
                 },
@@ -437,7 +484,7 @@ mod tests {
                     action: Action::ReplaceLast,
                     context: None,
                     condition: None,
-                    global: false,
+                    global: None,
                     evaluate: false,
                     abort_on_error: false,
                 },
@@ -460,7 +507,7 @@ mod tests {
                     action: Action::ReplaceLast,
                     context: None,
                     condition: None,
-                    global: false,
+                    global: None,
                     evaluate: false,
                     abort_on_error: false,
                 },
@@ -486,7 +533,7 @@ mod tests {
                     action: Action::ReplaceLast,
                     context: None,
                     condition: None,
-                    global: false,
+                    global: None,
                     evaluate: false,
                     abort_on_error: false,
                 },
