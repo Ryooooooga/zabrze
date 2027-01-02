@@ -6,7 +6,7 @@ use crate::config::snippet::{Action, Match};
 use crate::opt::ExpandArgs;
 use ansi_term::Color;
 use parser::Line;
-use regex::Regex;
+use regex_lite::Regex;
 
 #[derive(Debug, Eq, PartialEq)]
 pub struct ExpandResult<'a> {

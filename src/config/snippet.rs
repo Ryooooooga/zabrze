@@ -1,12 +1,12 @@
 use ansi_term::Color;
-use regex::Regex;
+use regex_lite::Regex;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub enum ExpandError {
     #[error("invalid regex: {0}")]
-    Regex(#[from] regex::Error),
+    Regex(#[from] regex_lite::Error),
 }
 
 #[derive(Debug, Serialize, Deserialize)]
