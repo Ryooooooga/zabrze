@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           submodules: true
 
@@ -29,7 +29,7 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/')
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
 
       - name: Check that the tag matches the version in Cargo.toml
         run: |
@@ -52,7 +52,7 @@ jobs:
     runs-on: ${{ matrix.os }}
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
 
       - run: sudo apt-get install zsh
         if: ${{ matrix.os == 'ubuntu-latest' }}
@@ -80,7 +80,7 @@ jobs:
     runs-on: ${{ matrix.platform.os }}
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           submodules: true
           fetch-depth: 0
@@ -120,7 +120,7 @@ jobs:
         shell: bash
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: artifact-${{ matrix.platform.target }}
           path: ${{ steps.asset.outputs.asset }}
@@ -136,13 +136,13 @@ jobs:
 
     steps:
       - name: Checkout tap
-        uses: actions/checkout@v7
+        uses: actions/checkout@v7.0.1
         with:
           repository: "Ryooooooga/homebrew-tap"
           token: ${{ secrets.GH_ACCESS_TOKEN }}
 
       - name: Download artifacts
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@v8.0.2
 
       - name: Rename assets
         id: asset
@@ -204,7 +204,7 @@ jobs:
           commit_message: brew formula update for zabrze
 
       - name: Upload
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@v3.1.1
         with:
           generate_release_notes: true
           prerelease: ${{ env.PRERELEASE == 'true' }}
@@ -221,7 +221,7 @@ jobs:
     if: ${{ !contains(github.ref_name, '-') }}
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           submodules: true
 
