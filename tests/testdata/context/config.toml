@@ -25,3 +25,14 @@ trigger = "-f"
 snippet = "--force-with-lease"
 global = true
 context = '^git(\s+\S+)*\s+push\s'
+
+[[snippets]]
+trigger = "s"
+snippet = "status"
+context = '^git\s'
+
+[[snippets]]
+trigger = "st"
+snippet = "stash"
+global = false
+context = '^git\s'
