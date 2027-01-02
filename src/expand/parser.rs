@@ -1,4 +1,4 @@
-use regex::Regex;
+use regex_lite::Regex;
 
 /// The part of lbuffer that is relevant to the expansion.
 ///
