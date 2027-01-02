@@ -4,6 +4,7 @@ zle -N __zabrze::expand-and-accept-line
 zle -N __zabrze::insert-space
 
 __zabrze::expand() {
+  [[ -z "$LBUFFER" || "$LBUFFER" == *[[:space:]\;\&\|\(\`] ]] && return
   local out exit_code
   out="$(zabrze expand --lbuffer="$LBUFFER" --rbuffer="$RBUFFER")"
   exit_code="$?"
