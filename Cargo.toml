@@ -21,3 +21,9 @@ regex-lite = "0.1.9"
 
 [dev-dependencies]
 insta = "1.49.0"
+
+[profile.release]
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
